@@ -327,6 +327,7 @@ function openForm(m){
  '<label>Persons of interest</label><div id="f_pp">'+(people.length?people.map(function(p){return '<label class="chk"><input type="checkbox" data-p="'+ea(p.id)+'"'+(m.ppl.indexOf(p.id)>-1?' checked':'')+'>'+esc(p.name)+' <span class="tag">'+rl(p).toUpperCase()+'</span></label>'}).join(''):'<span class="tag">No dossiers yet. Create them with the Dossiers button.</span>')+'</div>'+
  '<div class="row"><div><label>Status</label><select id="f_s">'+ST.map(function(s){return '<option'+(s===m.status?' selected':'')+'>'+s+'</option>'}).join('')+'</select></div>'+
  '<div><label>Alert</label><select id="f_r">'+opts([[-1,'Off'],[0,'At start'],[5,'5 min before'],[15,'15 min before'],[60,'1 hour before'],[1440,'1 day before']],m.remind)+'</select></div></div>'+
+ '<label>Custom alert message (optional)</label><input id="f_m" maxlength="140" placeholder="Agent, your target is on the move. {when}" value="'+ea(m.msg||'')+'">'+
  '<label>Briefing</label><textarea id="f_c" placeholder="Objectives, contacts, cover story...">'+esc(m.desc)+'</textarea>'+
  '<label>Q-Branch gear (one per line)</label><textarea id="f_g" style="min-height:60px" placeholder="Exploding pen&#10;Night-vision glasses">'+esc(m.gear.map(function(g){return g.t}).join('\n'))+'</textarea>'+
  '<label>Evidence (photos)</label><input type="file" id="f_p" accept="image/*" multiple><div class="ph" id="f_pv"></div>'+
@@ -346,7 +347,7 @@ function openForm(m){
   var t=$('f_t').value.trim();if(!t){$('f_t').style.borderColor='var(--rd)';return}
   var old=m.gear;
   m.title=t;m.date=$('f_d').value||sel;m.time=$('f_h').value;m.loc=$('f_l').value.trim();m.repeat=$('f_rp').value;m.threat=+$('f_th').value;m.handler=$('f_hd').value.trim();
-  if(m.repeat==='none')m.status=$('f_s').value;m.remind=+$('f_r').value;m.desc=$('f_c').value;m.photos=ph;m.nt={};m.ppl=[].slice.call(document.querySelectorAll('#f_pp input:checked')).map(function(i){return i.dataset.p});
+  if(m.repeat==='none')m.status=$('f_s').value;m.remind=+$('f_r').value;m.msg=$('f_m').value.trim();m.desc=$('f_c').value;m.photos=ph;m.nt={};m.ppl=[].slice.call(document.querySelectorAll('#f_pp input:checked')).map(function(i){return i.dataset.p});
   m.gear=$('f_g').value.split('\n').map(function(x){return x.trim()}).filter(Boolean).map(function(x){var o=old.find(function(g){return g.t===x});return{t:x,d:!!(o&&o.d)}});
   if(!edit)missions.push(m);sel=m.date;var d=new Date(sel+'T00:00');view=new Date(d.getFullYear(),d.getMonth(),1);
   save();hide();render();
@@ -355,20 +356,24 @@ function openForm(m){
 
 function stats(){var a=0,b=0,s=0;missions.forEach(function(m){if(m.repeat==='none'){if(m.status==='Completed')a++;else if(m.status==='Compromised')b++;else s++}else{s++;Object.keys(m.log).forEach(function(d){m.log[d]==='Completed'?a++:b++})}});return{a:a,b:b,s:s,r:a+b?Math.round(a/(a+b)*100):0}}
 function profile(){
- var S=stats(),i=0,rc=relay()||{url:'',token:''};RK.forEach(function(r,j){if(S.a>=r[0])i=j});
+ var S=stats(),i=0,rc=relay()||{url:'',token:''},tp=tpl();RK.forEach(function(r,j){if(S.a>=r[0])i=j});
  var nx=RK[i+1],pc=nx?Math.round((S.a-RK[i][0])/(nx[0]-RK[i][0])*100):100;
  show('<div class="tag">MI6 PERSONNEL FILE</div><h2>Agent 001</h2>'+
  '<label>Name</label><input id="p_n" placeholder="Your name" value="'+ea(ld(NK,''))+'">'+
  '<p style="margin:14px 0 6px">RANK: <b style="font-family:Cinzel,serif;color:var(--gd);letter-spacing:.1em">'+RK[i][1].toUpperCase()+'</b></p>'+
  '<div class="bar"><i style="width:'+pc+'%"></i></div><div class="tag">'+(nx?(nx[0]-S.a)+' more accomplished to reach '+nx[1]:'Maximum rank achieved')+'</div>'+
  '<div class="stats" style="margin-top:12px"><div class="stat"><b>'+S.a+'</b>Accomplished</div><div class="stat"><b>'+S.b+'</b>Compromised</div><div class="stat"><b>'+S.s+'</b>Active files</div><div class="stat"><b>'+S.r+'%</b>Success rate</div></div>'+
+ '<label>Alert messages</label><input id="t_t" placeholder="Title" value="'+ea(tp.title)+'"><input id="t_b" placeholder="Message" style="margin-top:6px" value="'+ea(tp.body)+'"><div class="tag" style="margin-top:6px">Use {mission} {when} {time} {loc} {threat} {date}</div><div id="t_p" style="margin-top:6px;white-space:pre-wrap"></div><div class="btns" style="margin-top:8px"><button id="t_r">Reset messages</button></div>'+
  '<label>Phone alerts (push)</label><input id="r_u" placeholder="Relay address (https://agent001-relay.xxx.workers.dev)" value="'+ea(rc.url)+'"><input id="r_t" type="password" placeholder="Secret key" style="margin-top:6px" value="'+ea(rc.token)+'"><div class="btns" style="margin-top:8px"><button id="r_on">Enable phone alerts</button><button id="r_test">Send test</button></div><div id="rm" class="tag" style="margin-top:6px"></div>'+
  '<label>Archive</label><div class="btns" style="margin-top:0"><button id="ex">Export backup</button></div>'+
  '<label>Restore from backup file</label><input type="file" id="im" accept=".json,application/json"><div id="bm" style="margin-top:8px"></div>'+
- '<div class="tag" style="margin-top:12px">App version 1.0.0</div><div class="btns"><button id="cl" class="pri">Close file</button></div>');
+ '<div class="tag" style="margin-top:12px">App version 1.1.0</div><div class="btns"><button id="cl" class="pri">Close file</button></div>');
  $('cl').onclick=hide;
  $('p_n').oninput=function(){sv(NK,this.value.trim())};
- $('r_on').onclick=enablePush;$('r_test').onclick=testPush;getSub().then(function(s){if(s&&relay())rmsg('Phone alerts are armed ✓')}).catch(function(){});
+ $('r_on').onclick=enablePush;$('r_test').onclick=testPush;
+ function pvw(){var t={title:$('t_t').value,body:$('t_b').value};sv(TK,JSON.stringify(t));var m={title:'Operation Sofia',remind:5,loc:'Safe house',time:'21:00',threat:4};$('t_p').textContent='Preview:\n'+alertText(m,'').title+'\n'+alertText(m,'').body}
+ $('t_t').oninput=pvw;$('t_b').oninput=pvw;pvw();
+ $('t_r').onclick=function(){try{localStorage.removeItem(TK)}catch(e){}var d=tpl();$('t_t').value=d.title;$('t_b').value=d.body;pvw()};getSub().then(function(s){if(s&&relay())rmsg('Phone alerts are armed ✓')}).catch(function(){});
  $('ex').onclick=function(){
   
   var data=JSON.stringify({app:'agent001',v:4,name:ld(NK,''),missions:missions,people:people,folders:folders});
@@ -409,9 +414,9 @@ function check(){
    var at=ts(m,k);
    if(now>=at-m.remind*60000&&now<at+3600000){
     m.nt[k]=1;ch=true;
-    var body=(now>=at?'Mission starts now':'Mission starts in '+Math.max(1,Math.round((at-now)/60000))+' min')+(m.loc?' · '+m.loc:'');
-    toast(m.title,body);
-    try{if(Notification.permission==='granted')new Notification('Agent 001: '+m.title,{body:body})}catch(e){}
+    var an=alertText(m,k),body=an.body;
+    toast(an.title,body);
+    try{if(Notification.permission==='granted'&&!relay())new Notification('Agent 001: '+m.title,{body:body})}catch(e){}
    }
   });
  });
@@ -419,6 +424,14 @@ function check(){
 }
 try{if(window.claude&&claude.use)claude.use('downloads').then(function(d){DL=d}).catch(function(){})}catch(e){}
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
+var TK='agent001.tpl';
+function tpl(){try{var t=JSON.parse(ld(TK,'null'));if(t)return t}catch(e){}return{title:'{mission}',body:'Mission starts {when}. {loc}'}}
+function fill(s,m,k){
+ var when=m.remind===0?'now':'in '+(m.remind>=60?m.remind/60+' h':m.remind+' min');
+ var r=s.replace(/\{(\w+)\}/g,function(_,x){return x==='mission'?m.title:x==='when'?when:x==='time'?(m.time||'all day'):x==='loc'?(m.loc||''):x==='threat'?TH[m.threat]:x==='date'?k:'{'+x+'}'}).replace(/\s{2,}/g,' ').trim();
+ if(s.indexOf('{loc}')>-1&&!m.loc)r=r.replace(/\s*[·,.\-–]\s*$/,'');
+ return r}
+function alertText(m,k){var t=tpl();return{title:fill(t.title||'',m,k)||m.title,body:fill(m.msg||t.body||'',m,k)||fill('Mission starts {when}',m,k)}}
 var RK2='agent001.relay',stm=null;
 var LS={save:function(o){var f=new File([o.data],o.filename,{type:'application/json'});
  if(navigator.canShare&&navigator.canShare({files:[f]}))return navigator.share({files:[f]});
@@ -433,7 +446,7 @@ function buildEvents(){
  var now=Date.now(),ev=[];
  for(var i=0;i<60;i++){var d=new Date();d.setDate(d.getDate()+i);var k=dk(d);
   missions.forEach(function(m){if(m.remind<0||!occurs(m,k)||stOf(m,k)!=='Active')return;var at=ts(m,k)-m.remind*60000;if(at<=now)return;
-   ev.push({id:m.id+'|'+k,at:at,title:m.title,body:(m.remind===0?'Mission starts now':'Mission starts in '+(m.remind>=60?m.remind/60+' h':m.remind+' min'))+(m.loc?' · '+m.loc:'')})})}
+   var a=alertText(m,k);ev.push({id:m.id+'|'+k,at:at,title:a.title,body:a.body})})}
  return ev.slice(0,500)}
 function schedSync(){if(!relay())return;clearTimeout(stm);stm=setTimeout(syncNow,1500)}
 function syncNow(){return getSub().then(function(s){if(!s)return;return api('/sync',{subscription:s.toJSON(),events:buildEvents()})}).catch(function(){})}
